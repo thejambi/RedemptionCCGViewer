@@ -8,8 +8,15 @@ import { versionNumber } from './version.js';
 
 /* Redemption CCG Viewer Main */
 
-export var cardDataUrl = "https://jalstad.github.io/RedemptionLackeyCCG/RedemptionQuick/sets/carddata.txt";
-export var cardImageBaseUrl = "https://jalstad.github.io/RedemptionLackeyCCG/RedemptionQuick/sets/setimages/general/";
+/* Card data and images come from Land of Redemption (landofredemption.com,
+ * github.com/timothestes/landofredemption). Their cardData.json is built from
+ * the Lackey carddata.txt plus newer sets (e.g. End of Times) and fixes. */
+export var cardDataUrl = "https://raw.githubusercontent.com/timothestes/landofredemption/main/lib/cards/generated/cardData.json";
+export var cardImageBaseUrl = "https://qrpnuz0u6exnvyt8.public.blob.vercel-storage.com/card-images/";
+
+/* Previous source: Lackey plugin data (no longer kept up to date). Still
+ * loadable with the search command:
+ * CARDDATA:https://jalstad.github.io/RedemptionLackeyCCG/RedemptionQuick/sets/carddata.txt */
 
 /* For Testing: */
 var cardDataUrlPrev = "file:///Users/zach/Programming/GitHub/RedemptionLackeyCCG/RedemptionQuick/sets/carddata.txt";
@@ -18,7 +25,8 @@ var cardImageBaseUrlPrev = "file:///Users/zach/Programming/GitHub/RedemptionLack
 
 export var nameOnlyClass = "nameOnly";
 
-var cardListText = "";
+var cardListText = "";	// carddata.txt contents, when loading Lackey data
+var cardListJson = null;	// cardData.json contents, when loading LoR data
 var cardFilterTextBox;
 var filterEchoDiv;
 var resultList;
@@ -122,12 +130,25 @@ function prepareCardFilterTextBox() {
 
 function loadCardListText() {
 	debug("Loading card list text...");
+	var isJson = isJsonCardDataUrl(cardDataUrl);
 	fetch(cardDataUrl)
-		.then(response => response.text())
+		.then(response => {
+			if (!response.ok) {
+				throw new Error("HTTP " + response.status + " for " + cardDataUrl);
+			}
+			return isJson ? response.json() : response.text();
+		})
 		.then(data => {
-			cardListText = data;
+			if (isJson) {
+				cardListJson = data;
+				cardListText = "";
+			} else {
+				cardListText = data;
+				cardListJson = null;
+			}
 			processCardList();
 			populateDropdowns(); // Populate dropdowns after processing card list
+			filterCards(); // Show results for any search typed (or linked) while loading
 		})
 		.catch(error => {
 			console.error('Error fetching card data:', error);
@@ -136,12 +157,20 @@ function loadCardListText() {
 
 function processCardList() {
 	debug("Processing card list...");
-	var lines = cardListText.split("\n");
 	cardList = [];
-	for (var i in lines) {
-		var line = lines[i];
-		if (i > 0 && line && line.trim() !== "") {
-			cardList.push(new Card(line));
+	if (cardListJson) {
+		cardListJson.forEach(cardObj => {
+			if (cardObj && cardObj.name) {
+				cardList.push(new Card(cardObj));
+			}
+		});
+	} else {
+		var lines = cardListText.split("\n");
+		for (var i in lines) {
+			var line = lines[i];
+			if (i > 0 && line && line.trim() !== "") {
+				cardList.push(new Card(line));
+			}
 		}
 	}
 
@@ -416,6 +445,10 @@ function cardMatchesFilterText(card, filterText) {
 					case "ALIGNMENT":
 						cardPartValue = card.alignment;
 						break;
+					case "ARTIST":
+					case "ART":
+						cardPartValue = card.artist;
+						break;
 					case "LEGALITY":
 					case "L":
 						cardPartValue = card.legality;
@@ -448,10 +481,11 @@ function cardMatchesFilterText(card, filterText) {
 function getAboutDiv() {
 	var theDiv = document.createElement("div");
 	theDiv.innerHTML = "Search for cards based on name, set, ability, and more. Use <strong>,</strong> to add another criteria (so, search for <strong>Adam,Fall of Man</strong> to find cards that match both \"Fall of Man\" and \"Adam\"). Use <strong>;</strong> to add another search."
-		+ "<br /><p>You can also search certain parts of cards. Begin a part of your search with any of the following to search in that part of the card.</p><p>Name: (or N:) <br />Set: (or S:) <br />Type: (or T:) <br />Brigade: (or B:) <br />Strength: (or X/:) <br />Toughness: (or /X:) <br />Class: (or C:) <br />Identifier: (or I:) <br />Ability: (or A:) <br />Rarity: (or R:) <br />Reference: (or Ref:) <br />Alignment: <br />Legality (or L:) (r, rotation, b, banned) - see rotation legal cards with l:r<br />[Special filter] Testament: (or tst:) <i>OT</i> or <i>NT</i> ";
+		+ "<br /><p>You can also search certain parts of cards. Begin a part of your search with any of the following to search in that part of the card.</p><p>Name: (or N:) <br />Set: (or S:) <br />Type: (or T:) <br />Brigade: (or B:) <br />Strength: (or X/:) <br />Toughness: (or /X:) <br />Class: (or C:) <br />Identifier: (or I:) <br />Ability: (or A:) <br />Rarity: (or R:) <br />Reference: (or Ref:) <br />Alignment: <br />Artist: (or Art:) <br />Legality (or L:) (r, rotation, b, banned) - see rotation legal cards with l:r<br />[Special filter] Testament: (or tst:) <i>OT</i> or <i>NT</i> ";
 		// + "<br />[Special sort] Sort:deck (Sort cards by type for a deck listing) "
-		+ "</p>";
-		+ "<p>Some examples... <br />Type:Dominant,Brigade:Good <br />Type:Hero,Ability:Lost Soul <br />ref:Kings 19</p>";
+		+ "</p>"
+		+ "<p>Some examples... <br />Type:Dominant,Brigade:Good <br />Type:Hero,Ability:Lost Soul <br />ref:Kings 19</p>"
+		+ "<p class='dataCredit'>Card data and images from <a href='https://landofredemption.com' target='_blank' rel='noopener'>Land of Redemption</a>.</p>";
 	return theDiv;
 }
 
@@ -473,18 +507,27 @@ function toggleLocalTesting() {
 
 function setCardDataLocation(newCardDataUrl) {
 	currentlyFiltering = true;
-	if (newCardDataUrl.endsWith('carddata.txt') && cardDataUrl !== newCardDataUrl) {
+	var isLackeyData = newCardDataUrl.endsWith('carddata.txt');
+	var isJsonData = isJsonCardDataUrl(newCardDataUrl);
+	if ((isLackeyData || isJsonData) && cardDataUrl !== newCardDataUrl) {
 		debug("Loading new card data...");
 		cardDataUrlPrev = cardDataUrl;
 		cardDataUrl = newCardDataUrl;
 
-		newImageUrl = newCardDataUrl.replace('carddata.txt', 'setimages/general/');
-		cardImageBaseUrlPrev = cardImageBaseUrl;
-		cardImageBaseUrl = newImageUrl;
+		if (isLackeyData) {
+			/* Lackey data keeps its images next to carddata.txt */
+			var newImageUrl = newCardDataUrl.replace('carddata.txt', 'setimages/general/');
+			cardImageBaseUrlPrev = cardImageBaseUrl;
+			cardImageBaseUrl = newImageUrl;
+		}
 
 		loadCardListText();
 	}
 	currentlyFiltering = false;
+}
+
+function isJsonCardDataUrl(url) {
+	return url.split(/[?#]/)[0].toLowerCase().endsWith('.json');
 }
 
 // Function to toggle the filter menu visibility
@@ -612,6 +655,10 @@ function populateDropdowns() {
 
 function populateDropdown(elementId, options) {
 	const dropdown = document.getElementById(elementId);
+	// Keep the first "Any" option; drop options from any earlier load
+	while (dropdown.options.length > 1) {
+		dropdown.remove(1);
+	}
 	options.forEach(option => {
 		const opt = document.createElement("option");
 		opt.value = option;

@@ -1,8 +1,48 @@
 import { cardImageBaseUrl, nameOnlyClass } from './rvMain.js';
 import { copyTextToClipboard, debugOn, debug } from './rvData';
 
-export function Card(dataLine) {
+/* Field order of a carddata.txt (Lackey) line. Column 13 is unused. */
+var cardDataFields = [
+	"name", "set", "imgFile", "officialSet", "type", "brigade", "strength",
+	"toughness", "class", "identifier", "specialAbility", "rarity", "reference",
+	"unknownValue", "alignment", "legality"
+];
+
+/**
+ * Build a Card from either a carddata.txt line (tab separated) or a card
+ * object from Land of Redemption's cardData.json.
+ */
+export function Card(cardData) {
+	if (typeof cardData === "string") {
+		this.loadFromDataLine(cardData);
+	} else {
+		this.loadFromObject(cardData);
+	}
+
+	this.decideTestament();
+}
+
+Card.prototype.loadFromObject = function(cardObj) {
+	cardDataFields.forEach(field => {
+		this[field] = cardObj[field] === undefined || cardObj[field] === null
+			? "" : String(cardObj[field]);
+	});
+	this.includeOfficialSetField = true;
+	this.artist = cardObj.artist ? String(cardObj.artist) : "";
+	this.number = cardObj.number ? String(cardObj.number) : "";
+
+	/* dataLine is what plain (no "Field:") searches look through, so build it
+	 * the same way as a carddata.txt line. Artist is left out on purpose. */
+	this.dataLine = cardDataFields.map(field => this[field]).join("\t");
+	this.dataParts = this.dataLine.split("\t");
+
+	this.imgFile = this.imgFile.replace(/\.jpe?g$/i, "");
+};
+
+Card.prototype.loadFromDataLine = function(dataLine) {
 	this.name = "";
+	this.artist = "";
+	this.number = "";
 
 	this.dataLine = dataLine;
 	this.dataParts = dataLine.split("\t");
@@ -40,9 +80,13 @@ export function Card(dataLine) {
 	if (this.imgFile.includes(".jpg")) {
 		this.imgFile = this.imgFile.replace(".jpg","");
 	}
+};
 
-	this.decideTestament();
-}
+Card.prototype.getImageUrl = function() {
+	/* Slashes can't be in a file name; the image store uses underscores. */
+	var fileName = this.imgFile.replace(/\//g, "_") + ".jpg";
+	return cardImageBaseUrl + encodeURIComponent(fileName);
+};
 
 export var otBooks = [
 	'genesis',
@@ -143,7 +187,7 @@ Card.prototype.decideTestament = function() {
 };
 
 Card.prototype.getResultListDiv = function(shouldBuildImageNow) {
-	var imageUrl = cardImageBaseUrl + this.imgFile + ".jpg";
+	var imageUrl = this.getImageUrl();
 
 	var theDiv = document.createElement("div");
 	theDiv.classList.add("resultCard");
@@ -254,5 +298,6 @@ Card.prototype.allPropertiesStringForDisplay = function() {
 			+ "<strong>Special Ability:</strong> " + this.specialAbility + " | "
 			+ "<strong>Rarity:</strong> " + this.rarity + " | "
 			+ "<strong>Reference:</strong> " + this.reference + " | "
-			+ "<strong>Legality:</strong> " + this.legality;
+			+ "<strong>Legality:</strong> " + this.legality + " | "
+			+ "<strong>Artist:</strong> " + this.artist;
 };
