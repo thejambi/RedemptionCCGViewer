@@ -1,11 +1,14 @@
-<!DOCTYPE html><meta charset=utf-8><title>Redemption CCG Viewer</title><link href=RedemptionCCGViewer.092fc886.css rel=stylesheet><meta name=viewport content="width=device-width, initial-scale=1"><link rel=icon type=image/png href=favicon.824c6d11.ico><meta content=yes name=mobile-web-app-capable><meta content=black name=apple-mobile-web-app-status-bar-style><meta content=True name=HandheldFriendly><meta content=320 name=MobileOptimized><script src=https://use.fontawesome.com/8d1446c26f.js></script><body ontouchstart>
+<!DOCTYPE html><html lang=en><meta charset=utf-8><title>Redemption CCG Viewer</title><link href=RedemptionCCGViewer.3f926176.css rel=stylesheet><meta name=viewport content="width=device-width, initial-scale=1, viewport-fit=cover"><link rel=icon type=image/png href=favicon.824c6d11.ico><meta content=yes name=mobile-web-app-capable><meta content=black name=apple-mobile-web-app-status-bar-style><meta content=True name=HandheldFriendly><meta content=320 name=MobileOptimized><script src=https://use.fontawesome.com/8d1446c26f.js></script><script>!function(){var t="grid";try{var a=window.localStorage.getItem("rvLayout");("classic"===a||"grid"===a||"list"===a||"dock"===a)&&(t=a)}catch(t){}document.documentElement.setAttribute("data-layout",t)}();</script><body ontouchstart>
   <div class=header>
     <h1 id=siteHeading>Redemption CCG Viewer</h1>
+    <button id=settingsButton class="iconButton settingsButton" type=button aria-label=Settings aria-haspopup=dialog aria-expanded=false>
+      <svg width=22 height=22 fill=none stroke=currentColor stroke-linecap=round stroke-linejoin=round stroke-width=2 aria-hidden=true viewBox="0 0 24 24"><circle cx=12 cy=12 r=3 /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.9 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.9.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1"/></svg>
+    </button>
   </div>
 
   <div id=mainWrapper>
-    <button id=toggleFilterMenuButton>Toggle Filter Builder</button>
-    <div id=filterMenu class=filterMenu style=display:none>
+    <button id=toggleFilterMenuButton class=classicOnly>Toggle Filter Builder</button>
+    <div id=filterMenu class="classicOnly filterMenu" style=display:none>
       
       <label for=filterName>Name:</label>
       <input id=filterName class=filterInput><br>
@@ -43,20 +46,54 @@
       <button id=clearFiltersButton>Clear Searches</button>
     </div>
 
-    <input id=cardFilterTextBox class=filterTextBox name=cardFilterTextBox value>
-    &nbsp;<button id=copyLinkButton>Copy link to this search</button>
-    <br>
+    <div id=searchBar class=searchBar>
+      <svg width=18 height=18 fill=none stroke=currentColor stroke-linecap=round stroke-width=2 aria-hidden=true class=new viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="m20 20-3.5-3.5"/></svg>
+      <label for=cardFilterTextBox class=visuallyHidden>Search cards</label>
+      <input id=cardFilterTextBox class=filterTextBox name=cardFilterTextBox value autocomplete=off autocapitalize=off autocorrect=off spellcheck=false enterkeyhint=search>
+      <button id=clearSearchButton class="clearSearchButton iconButton newOnly" type=button aria-label="Clear search" hidden>
+        <svg width=14 height=14 fill=none stroke=currentColor stroke-linecap=round stroke-width=2.5 aria-hidden=true viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></svg>
+      </button>
+      <button id=dockFilterButton class="dockFilterButton dockOnly" type=button aria-label=Filters aria-haspopup=dialog>
+        <svg width=22 height=22 fill=none stroke=currentColor stroke-linecap=round stroke-width=2.2 aria-hidden=true viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h4m4 0h8"/><circle cx=16 cy=7 r=2 /><circle cx=10 cy=17 r=2 /></svg>
+      </button>
+    </div>
+
+    <div id=chipRow class=chipRow></div>
+    <div id=activeFilters class=activeFilters hidden></div>
+
+    <div id=resultsMeta class=resultsMeta>
+      <span id=resultCount class="newOnly resultCount" aria-live=polite></span>
+      <button id=copyLinkButton>Copy link to this search</button>
+    </div>
     <div id=filterEcho></div>
-    <br>
     <div id=resultList>
-      <div class=resultCard>
+    </div>
+  </div>
+
+  <div id=sheetLayer class=overlayLayer hidden>
+    <div class=overlayBackdrop data-close-sheet></div>
+    <div id=sheet class=sheet role=dialog aria-modal=true></div>
+  </div>
+
+  <div id=settingsLayer class=overlayLayer hidden>
+    <div class=overlayBackdrop data-close-settings></div>
+    <div id=settingsPanel class=settingsPanel role=dialog aria-modal=true aria-labelledby=settingsTitle>
+      <div class=sheetHeader>
+        <h2 id=settingsTitle>Settings</h2>
+        <button class=iconButton type=button aria-label="Close settings" data-close-settings>
+          <svg width=16 height=16 fill=none stroke=currentColor stroke-linecap=round stroke-width=2.5 aria-hidden=true viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></svg>
+        </button>
       </div>
+      <fieldset id=layoutChoices class=layoutChoices>
+        <legend>Layout</legend>
+        
+      </fieldset>
     </div>
   </div>
 
   <div class=footer></div>
 
-  <script type=module src=RedemptionCCGViewer.5e544f7c.js></script>
+  <script type=module src=RedemptionCCGViewer.ec3903f9.js></script>
 
 
 
