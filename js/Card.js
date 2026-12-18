@@ -19,7 +19,16 @@ export function Card(cardData) {
 		this.loadFromObject(cardData);
 	}
 
+	this.typeList = splitCardField(this.type);
+	/* "Good Multi" / "Evil Multi" count as Multi for brigade filters */
+	this.brigadeList = splitCardField(this.brigade).map(b => b.replace(/^(Good|Evil)\s+/i, ""));
+
 	this.decideTestament();
+}
+
+/* "Hero/Evil Character" -> ["Hero", "Evil Character"] */
+function splitCardField(value) {
+	return (value || "").split("/").map(part => part.trim()).filter(part => part);
 }
 
 Card.prototype.loadFromObject = function(cardObj) {

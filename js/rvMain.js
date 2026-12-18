@@ -5,6 +5,10 @@ import { LocalStorage } from './LocalStorage.js';
 import { QueryString, compressSearchForShareLink, copyTextToClipboard, debug, setDebugOn } from './rvData.js';
 import { debugOn } from './rvData';
 import { versionNumber } from './version.js';
+import { initLayouts, getLayout, renderCard } from './layouts.js';
+import { initFilters, renderChipRow, renderActiveFilters, setSetNames, cardMatchesChips,
+	chipFiltersStartSearch, chipFiltersToUrlParams, loadChipFiltersFromQuery,
+	updateFilterSheetCount, openFilterSheet } from './filters.js';
 
 /* Redemption CCG Viewer Main */
 
@@ -34,6 +38,8 @@ var baseUrl;
 var localStorage;
 var cardList = [];
 var currentlyFiltering = false;
+var cardsLoaded = false;
+var applyAlphaSort = false;
 
 var cardsPerPage = 20; // Number of cards to load per scroll
 var loadedCards = 0; // Counter to track how many cards are loaded so far
@@ -41,13 +47,26 @@ var loadedCards = 0; // Counter to track how many cards are loaded so far
 var copyLinkButton;
 var searchLinkUrl;
 
-window.requestAnimationFrame(function() {
+/* Module scripts run after the page is parsed, so start right away */
+(function init() {
 	cardFilterTextBox = document.getElementById("cardFilterTextBox");
 	resultList = document.getElementById("resultList");
 	filterEchoDiv = document.getElementById("filterEcho");
 	localStorage = new LocalStorage().storage;
 
 	setBaseUrl();
+
+	initLayouts(localStorage, function() {
+		updateSearchBoxForLayout();
+		filterCards();
+	});
+	initFilters(function() {
+		updateSearchLinkUrl();
+		filterCards();
+	});
+	loadChipFiltersFromQuery(QueryString);
+	renderChipRow();
+	renderActiveFilters();
 
 	loadCardListText();
 
@@ -56,6 +75,19 @@ window.requestAnimationFrame(function() {
 	if (QueryString.f) {
 		cardFilterTextBox.value = QueryString.f;
 	}
+	updateSearchBoxForLayout();
+
+	document.getElementById("clearSearchButton").onclick = function() {
+		cardFilterTextBox.value = "";
+		cardFilterTextBox.focus();
+		updateClearSearchButton();
+		updateSearchLinkUrl();
+		filterCards();
+	};
+
+	document.getElementById("dockFilterButton").onclick = function() {
+		openFilterSheet();
+	};
 
 	document.getElementById("siteHeading").onclick = function(e){
 		window.location.href = baseUrl;
@@ -87,7 +119,7 @@ window.requestAnimationFrame(function() {
 	});
 
 	cardFilterChanged();
-});
+})();
 
 // Function to display the version number
 function showVersionNumber() {
@@ -116,8 +148,18 @@ function setBaseUrl() {
 	baseUrl = window.location.href.split(/[?#]/)[0];
 }
 
+function updateSearchBoxForLayout() {
+	cardFilterTextBox.placeholder = getLayout() === "classic" ? "" : "Search cards (try b:gold, t:hero)";
+	updateClearSearchButton();
+}
+
+function updateClearSearchButton() {
+	document.getElementById("clearSearchButton").hidden = cardFilterTextBox.value === "";
+}
+
 function prepareCardFilterTextBox() {
 	cardFilterTextBox.oninput = function(e){
+		updateClearSearchButton();
 		cardFilterChanged();
 	};
 	cardFilterTextBox.onkeypress = function(e){
@@ -147,11 +189,17 @@ function loadCardListText() {
 				cardListJson = null;
 			}
 			processCardList();
+			cardsLoaded = true;
 			populateDropdowns(); // Populate dropdowns after processing card list
 			filterCards(); // Show results for any search typed (or linked) while loading
 		})
 		.catch(error => {
 			console.error('Error fetching card data:', error);
+			resultList.innerHTML = "";
+			var errorDiv = document.createElement("div");
+			errorDiv.className = "statusMessage";
+			errorDiv.innerText = "Couldn't load the card list. Check your connection and reload the page.";
+			resultList.appendChild(errorDiv);
 		});
 }
 
@@ -182,7 +230,7 @@ function processCardList() {
 }
 
 var timeoutId;
-var filterTimeoutWait = 600;
+var filterTimeoutWait = 250;
 function cardFilterChanged() {
 	clearTimeout(timeoutId);
 	debug("timeout cleared");
@@ -194,12 +242,19 @@ function cardFilterChanged() {
 	}, filterTimeoutWait);
 }
 
-function updateSearchLinkUrl() {
-	var urlParams = "f=" + encodeURIComponent(cardFilterTextBox.value.trim());
+export function buildShareUrl(filterText, skipChipFilters) {
+	var urlParams = "f=" + encodeURIComponent(filterText.trim());
+	if (!skipChipFilters) {
+		urlParams += chipFiltersToUrlParams();
+	}
 	if (compressSearchForShareLink) {
 		urlParams = compressToEncodedURIComponent(urlParams);
 	}
-	searchLinkUrl = baseUrl + "?" + urlParams;
+	return baseUrl + "?" + urlParams;
+}
+
+function updateSearchLinkUrl() {
+	searchLinkUrl = buildShareUrl(cardFilterTextBox.value);
 }
 
 var requiredFilterLength = 3;
@@ -213,6 +268,8 @@ function filterCards() {
 	debug(filterTextList);
 
 	var resultCards = [];
+	var textSearchActive = filterTextList.some(text => text.length >= requiredFilterLength);
+	var searchActive = textSearchActive || chipFiltersStartSearch();
 
 	/* Text Box Commands */
 	for (var filterTextIndex in filterTextList) {
@@ -250,50 +307,94 @@ function filterCards() {
 
 	for (var i in cardList) {
 		var card = cardList[i];
-		if (!resultCards.includes(card)) {
-			for (var filterTextIndex in filterTextList) {
-				var filterText = filterTextList[filterTextIndex];
-				if (filterText.length >= requiredFilterLength
-						&& cardMatchesFilterText(card, filterText)) {
-					resultCards.push(card);
-					break;	// Break out of filters loop, skip to next card
-				}
+		if (!cardMatchesChips(card)) {
+			continue;
+		}
+		if (!textSearchActive) {
+			if (searchActive) {
+				resultCards.push(card);
+			}
+			continue;
+		}
+		for (var filterTextIndex in filterTextList) {
+			var filterText = filterTextList[filterTextIndex];
+			if (filterText.length >= requiredFilterLength
+					&& cardMatchesFilterText(card, filterText)) {
+				resultCards.push(card);
+				break;	// Break out of filters loop, skip to next card
 			}
 		}
 	}
 
+	showResultCount(resultCards.length, searchActive);
+	updateFilterSheetCount(resultCards.length, searchActive);
+	renderActiveFilters();
+
 	// Initialize the scroll loading
 	loadedCards = 0;
 	resultList.innerHTML = ''; // Clear the current list
-	loadMoreCards(resultCards);
-
-	// Set up infinite scrolling
+	currentResultCards = resultCards;
 	window.onscroll = function() {
-		if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight) {
-			loadMoreCards(resultCards);
+		if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 400) {
+			loadMoreCards();
 		}
 	};
+
+	if (!cardsLoaded && searchActive) {
+		resultList.appendChild(statusMessage("Loading cards…"));
+		return;
+	}
+	if (resultCards.length === 0) {
+		if (searchActive) {
+			resultList.appendChild(statusMessage("No cards match. Try fewer words, or remove a filter."));
+		}
+		const aboutDiv = getAboutDiv();
+		aboutDiv.id = "aboutDiv";
+		resultList.appendChild(aboutDiv);
+		return;
+	}
+	loadMoreCards();
+}
+
+var currentResultCards = [];
+
+function statusMessage(text) {
+	var div = document.createElement("div");
+	div.className = "statusMessage";
+	div.innerText = text;
+	return div;
+}
+
+function showResultCount(count, searchActive) {
+	var countSpan = document.getElementById("resultCount");
+	if (!cardsLoaded) {
+		countSpan.innerText = "";
+	} else if (!searchActive) {
+		countSpan.innerText = "";
+	} else {
+		countSpan.innerText = count === 1 ? "1 card" : count.toLocaleString() + " cards";
+	}
+	document.getElementById("resultsMeta").classList.toggle("hasResults", searchActive);
 }
 
 // Function to load more cards
-function loadMoreCards(resultCards) {
-	var end = loadedCards + cardsPerPage;
-	for (var i = loadedCards; i < end && i < resultCards.length; i++) {
-		var card = resultCards[i];
-		resultList.appendChild(card.getResultListDiv(true));
+function loadMoreCards() {
+	var resultCards = currentResultCards;
+	// Keep loading while the page is too short to scroll (wide screens)
+	for (var round = 0; round < 10 && loadedCards < resultCards.length; round++) {
+		var end = loadedCards + cardsPerPage;
+		for (var i = loadedCards; i < end && i < resultCards.length; i++) {
+			resultList.appendChild(renderCard(resultCards[i]));
+		}
+		loadedCards = Math.min(end, resultCards.length);
+		if (document.body.offsetHeight > window.innerHeight + 400) {
+			break;
+		}
 	}
-	loadedCards += cardsPerPage;
 
 	// Stop scroll event listener if all cards are loaded
 	if (loadedCards >= resultCards.length) {
 		window.onscroll = null;
-	}
-
-	// Show about text when no search results
-	if (resultCards.length === 0 && !document.getElementById("aboutDiv")) {
-		const aboutDiv = getAboutDiv();
-		aboutDiv.id = "aboutDiv";
-		resultList.appendChild(aboutDiv);
 	}
 }
 
@@ -648,6 +749,7 @@ function populateDropdowns() {
 	const rarities = [...new Set(cardList.map(card => card.rarity))].sort();
 
 	populateDropdown("filterSetName", setNames);
+	setSetNames(setNames);
 	populateDropdown("filterType", types);
 	populateDropdown("filterBrigade", brigades);
 	populateDropdown("filterRarity", rarities);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
   <meta charset="utf-8">
@@ -8,19 +8,11 @@
 
   <link href="style/main.css" rel="stylesheet" type="text/css">
 
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
-  <!-- <link href="favicon.ico" rel="shortcut icon"> -->
-  <link rel="icon" 
-      type="image/png" 
+  <link rel="icon"
+      type="image/png"
       href="favicon.ico">
-  <!-- <link href="meta/apple-touch-icon.png" rel="apple-touch-icon"> -->
-  <!-- <link href="meta/apple-touch-startup-image-640x1096.png" media="(device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2)"
-    rel="apple-touch-startup-image"> -->
-  <!-- iPhone 5+ -->
-  <!-- <link href="meta/apple-touch-startup-image-640x920.png" media="(device-width: 320px) and (device-height: 480px) and (-webkit-device-pixel-ratio: 2)"
-    rel="apple-touch-startup-image"> -->
-  <!-- iPhone, retina -->
   <meta content="yes" name="mobile-web-app-capable">
   <meta content="black" name="apple-mobile-web-app-status-bar-style">
   <meta content="True" name="HandheldFriendly">
@@ -28,16 +20,33 @@
 
   <script src="https://use.fontawesome.com/8d1446c26f.js"></script>
 
+  <!-- Apply the saved layout before first paint, so the page doesn't flash.
+       Keep the key and default in step with js/layouts.js -->
+  <script>
+    (function () {
+      var layout = "grid";
+      try {
+        var saved = window.localStorage.getItem("rvLayout");
+        if (saved === "classic" || saved === "grid" || saved === "list" || saved === "dock") {
+          layout = saved;
+        }
+      } catch (e) {}
+      document.documentElement.setAttribute("data-layout", layout);
+    })();
+  </script>
 </head>
 
 <body ontouchstart="">
   <div class="header">
     <h1 id='siteHeading'>Redemption CCG Viewer</h1>
+    <button id="settingsButton" class="iconButton settingsButton" type="button" aria-label="Settings" aria-haspopup="dialog" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+    </button>
   </div>
 
   <div id='mainWrapper'>
-    <button id="toggleFilterMenuButton">Toggle Filter Builder</button>
-    <div id="filterMenu" class="filterMenu" style="display: none">
+    <button id="toggleFilterMenuButton" class="classicOnly">Toggle Filter Builder</button>
+    <div id="filterMenu" class="filterMenu classicOnly" style="display: none">
       <!-- <h2>Search Filters</h2> -->
       <label for="filterName">Name:</label>
       <input type="text" id="filterName" class="filterInput"><br>
@@ -75,14 +84,48 @@
       <button id="clearFiltersButton">Clear Searches</button>
     </div>
 
-    <input id="cardFilterTextBox" class="filterTextBox" type="text" name="cardFilterTextBox" value="" />
-    &nbsp;<button id="copyLinkButton">Copy link to this search</button>
-    <br />
+    <div id="searchBar" class="searchBar">
+      <svg class="searchIcon newOnly" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <label for="cardFilterTextBox" class="visuallyHidden">Search cards</label>
+      <input id="cardFilterTextBox" class="filterTextBox" type="text" name="cardFilterTextBox" value="" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
+      <button id="clearSearchButton" class="iconButton clearSearchButton newOnly" type="button" aria-label="Clear search" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+      <button id="dockFilterButton" class="dockFilterButton dockOnly" type="button" aria-label="Filters" aria-haspopup="dialog">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
+      </button>
+    </div>
+
+    <div id="chipRow" class="chipRow"></div>
+    <div id="activeFilters" class="activeFilters" hidden></div>
+
+    <div id="resultsMeta" class="resultsMeta">
+      <span id="resultCount" class="resultCount newOnly" aria-live="polite"></span>
+      <button id="copyLinkButton">Copy link to this search</button>
+    </div>
     <div id="filterEcho"></div>
-    <br />
     <div id="resultList">
-      <div class="resultCard">
+    </div>
+  </div>
+
+  <div id="sheetLayer" class="overlayLayer" hidden>
+    <div class="overlayBackdrop" data-close-sheet></div>
+    <div id="sheet" class="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div id="settingsLayer" class="overlayLayer" hidden>
+    <div class="overlayBackdrop" data-close-settings></div>
+    <div id="settingsPanel" class="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="sheetHeader">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="iconButton" type="button" aria-label="Close settings" data-close-settings>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
       </div>
+      <fieldset id="layoutChoices" class="layoutChoices">
+        <legend>Layout</legend>
+        <!-- Options are added by js/layouts.js -->
+      </fieldset>
     </div>
   </div>
 
