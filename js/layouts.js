@@ -11,7 +11,8 @@ import { buildShareUrl } from './rvMain.js';
 export const LAYOUT_STORAGE_KEY = "rvLayout";
 export const GRID_SIZE_STORAGE_KEY = "rvGridSize";
 
-/* Until someone picks a layout: Dock on phone-width screens, else Grid */
+/* Until someone picks a layout: Dock on phone-width screens, else Grid.
+ * Grid cards start Large until someone picks a card size. */
 export function defaultLayout() {
 	return window.matchMedia && window.matchMedia("(max-width: 699px)").matches ? "dock" : "grid";
 }
@@ -21,7 +22,7 @@ export const GRID_SIZES = [
 	{ id: "medium", name: "Medium" },
 	{ id: "large", name: "Large" }
 ];
-export const DEFAULT_GRID_SIZE = "medium";
+export const DEFAULT_GRID_SIZE = "large";
 
 export const LAYOUTS = [
 	{ id: "grid", name: "Grid", description: "Card images in a grid, in the size you pick. Tap a card for its details.", swatch: ["#1b1a18", "#e3c06a"] },
