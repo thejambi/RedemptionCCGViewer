@@ -20,6 +20,7 @@ function getElements() {
 				closeSheet();
 			}
 		});
+		enableSwipeToClose(sheet, closeSheet);
 	}
 }
 
@@ -33,6 +34,7 @@ export function openSheet(contentEl, label, onClose) {
 	sheet.setAttribute("aria-label", label);
 	sheet.appendChild(contentEl);
 	sheet.scrollTop = 0;
+	resetSwipe(sheet);
 	sheetLayer.hidden = false;
 	document.documentElement.classList.add("overlayOpen");
 	var focusTarget = sheet.querySelector("[data-autofocus]") || sheet.querySelector("button, select, input, a[href]");
@@ -104,4 +106,124 @@ export function closeButton(label, onClick) {
 	var button = el("button", { class: "iconButton", type: "button", "aria-label": label, onclick: onClick });
 	button.innerHTML = closeIconSvg;
 	return button;
+}
+
+/* ---- Pull down to close (phone-size bottom sheets only) ---- */
+
+var bottomSheetQuery = window.matchMedia ? window.matchMedia("(max-width: 699px)") : null;
+var reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+var DRAG_START_PX = 8;	// movement before a touch counts as a pull, so taps still work
+var CLOSE_DISTANCE_PX = 110;	// pull at least this far...
+var CLOSE_SPEED = 0.6;	// ...or flick faster than this (px per ms)
+
+function backdropFor(panel) {
+	return panel.parentElement.querySelector(".overlayBackdrop");
+}
+
+export function resetSwipe(panel) {
+	panel.style.transition = "";
+	panel.style.transform = "";
+	var backdrop = backdropFor(panel);
+	if (backdrop) {
+		backdrop.style.transition = "";
+		backdrop.style.opacity = "";
+	}
+}
+
+export function enableSwipeToClose(panel, close) {
+	var startY = 0;
+	var lastY = 0;
+	var lastTime = 0;
+	var speed = 0;
+	var tracking = false;
+	var dragging = false;
+
+	panel.addEventListener("touchstart", function(e) {
+		if (e.touches.length !== 1 || !(bottomSheetQuery && bottomSheetQuery.matches)) {
+			tracking = false;
+			return;
+		}
+		/* Only a pull that starts with the panel scrolled to the top closes it;
+		 * otherwise the touch just scrolls the panel as usual. */
+		tracking = panel.scrollTop <= 0;
+		dragging = false;
+		startY = lastY = e.touches[0].clientY;
+		lastTime = e.timeStamp;
+		speed = 0;
+	}, { passive: true });
+
+	panel.addEventListener("touchmove", function(e) {
+		if (!tracking) {
+			return;
+		}
+		var y = e.touches[0].clientY;
+		var distance = y - startY;
+		if (!dragging) {
+			if (distance < -DRAG_START_PX || panel.scrollTop > 0) {
+				tracking = false;	// scrolling up through the panel
+				return;
+			}
+			if (distance < DRAG_START_PX) {
+				return;
+			}
+			dragging = true;
+			panel.style.transition = "none";
+		}
+		e.preventDefault();	// keep the page and panel from scrolling while pulling
+		var elapsed = e.timeStamp - lastTime;
+		if (elapsed > 0) {
+			speed = (y - lastY) / elapsed;
+		}
+		lastY = y;
+		lastTime = e.timeStamp;
+
+		var offset = Math.max(0, distance - DRAG_START_PX);
+		panel.style.transform = "translateY(" + offset + "px)";
+		var backdrop = backdropFor(panel);
+		if (backdrop) {
+			backdrop.style.transition = "none";
+			backdrop.style.opacity = String(Math.max(0, 1 - offset / (panel.offsetHeight || 1)));
+		}
+	}, { passive: false });
+
+	function endTouch() {
+		if (!dragging) {
+			tracking = false;
+			return;
+		}
+		tracking = false;
+		dragging = false;
+		var offset = Math.max(0, lastY - startY - DRAG_START_PX);
+		var backdrop = backdropFor(panel);
+		var animate = !(reducedMotionQuery && reducedMotionQuery.matches);
+
+		if (offset > CLOSE_DISTANCE_PX || speed > CLOSE_SPEED) {
+			if (!animate) {
+				close();
+				resetSwipe(panel);
+				return;
+			}
+			panel.style.transition = "transform 0.2s ease-in";
+			panel.style.transform = "translateY(100%)";
+			if (backdrop) {
+				backdrop.style.transition = "opacity 0.2s ease-in";
+				backdrop.style.opacity = "0";
+			}
+			setTimeout(function() {
+				close();
+				resetSwipe(panel);
+			}, 200);
+		} else {
+			panel.style.transition = animate ? "transform 0.2s ease-out" : "none";
+			panel.style.transform = "";
+			if (backdrop) {
+				backdrop.style.transition = animate ? "opacity 0.2s ease-out" : "none";
+				backdrop.style.opacity = "";
+			}
+		}
+	}
+
+	panel.addEventListener("touchend", endTouch);
+	panel.addEventListener("touchcancel", endTouch);
 }

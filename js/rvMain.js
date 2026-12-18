@@ -149,7 +149,7 @@ function setBaseUrl() {
 }
 
 function updateSearchBoxForLayout() {
-	cardFilterTextBox.placeholder = getLayout() === "classic" ? "" : "Search cards (try b:gold, t:hero)";
+	cardFilterTextBox.placeholder = getLayout() === "classic" ? "" : "Search cards (try b:green, t:hero)";
 	updateClearSearchButton();
 }
 

@@ -20,18 +20,25 @@
 
   <script src="https://use.fontawesome.com/8d1446c26f.js"></script>
 
-  <!-- Apply the saved layout before first paint, so the page doesn't flash.
-       Keep the key and default in step with js/layouts.js -->
+  <!-- Apply the saved layout and Grid card size before first paint, so the
+       page doesn't flash. Keep keys, ids and defaults in step with js/layouts.js -->
   <script>
     (function () {
-      var layout = "grid";
+      var phone = window.matchMedia && window.matchMedia("(max-width: 699px)").matches;
+      var layout = phone ? "dock" : "grid";
+      var gridSize = "medium";
       try {
         var saved = window.localStorage.getItem("rvLayout");
-        if (saved === "classic" || saved === "grid" || saved === "list" || saved === "dock") {
+        if (saved === "classic" || saved === "grid" || saved === "dock") {
           layout = saved;
+        }
+        var savedSize = window.localStorage.getItem("rvGridSize");
+        if (savedSize === "small" || savedSize === "medium" || savedSize === "large") {
+          gridSize = savedSize;
         }
       } catch (e) {}
       document.documentElement.setAttribute("data-layout", layout);
+      document.documentElement.setAttribute("data-grid-size", gridSize);
     })();
   </script>
 </head>
@@ -125,6 +132,12 @@
       <fieldset id="layoutChoices" class="layoutChoices">
         <legend>Layout</legend>
         <!-- Options are added by js/layouts.js -->
+      </fieldset>
+      <fieldset id="gridSizeChoices" class="gridSizeChoices" hidden>
+        <legend>Card size</legend>
+        <div class="segmented">
+          <!-- Options are added by js/layouts.js -->
+        </div>
       </fieldset>
     </div>
   </div>

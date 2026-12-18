@@ -1,4 +1,4 @@
-/* Layouts are switched with <html data-layout="classic|grid|list|dock">
+/* Layouts are switched with <html data-layout="classic|grid|dock">
  * (see js/layouts.js). Each layout sets its colors as custom properties. */
 
 /* ---------- Colors per layout ---------- */
@@ -15,19 +15,6 @@ html[data-layout="grid"] {
 	--on-accent: #1b1a18;
 	--card-shadow: 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 16px rgba(0, 0, 0, 0.35);
 	color-scheme: dark;
-}
-
-html[data-layout="list"] {
-	--bg: #f5f3ee;
-	--surface: #ffffff;
-	--surface2: #ffffff;
-	--border: #ddd8ce;
-	--text: #1f1e1b;
-	--muted: #5f5b53;
-	--accent: #2c5a99;
-	--on-accent: #ffffff;
-	--card-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
-	color-scheme: light;
 }
 
 html[data-layout="dock"] {
@@ -232,11 +219,6 @@ html:not([data-layout="classic"]) #mainWrapper {
 	padding-right: max(16px, env(safe-area-inset-right));
 }
 
-html[data-layout="list"] .header,
-html[data-layout="list"] #mainWrapper {
-	max-width: 760px;
-}
-
 html[data-layout="dock"] .header,
 html[data-layout="dock"] #mainWrapper {
 	max-width: 520px;
@@ -418,8 +400,7 @@ html:not([data-layout="classic"]) .filterTextBox::placeholder {
 	place-items: center;
 }
 
-html[data-layout="grid"] .activeFilters,
-html[data-layout="list"] .activeFilters {
+html[data-layout="grid"] .activeFilters {
 	display: none;
 }
 
@@ -474,8 +455,6 @@ html:not([data-layout="classic"]) #aboutDiv strong {
 /* ---------- Card images ---------- */
 
 .cardImg,
-.listThumb,
-.listDetailImg,
 .detailImg {
 	display: block;
 	aspect-ratio: 345 / 495;
@@ -489,10 +468,48 @@ html:not([data-layout="classic"]) #aboutDiv strong {
 
 /* ---------- Grid layout ---------- */
 
+/* Card size (Settings): columns on phones, card width on wider screens */
 html[data-layout="grid"] #resultList {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 	gap: 16px 12px;
+}
+
+html[data-layout="grid"][data-grid-size="small"] #resultList {
+	grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+	gap: 14px 8px;
+}
+
+html[data-layout="grid"][data-grid-size="large"] #resultList {
+	grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+	gap: 22px 16px;
+}
+
+@media (max-width: 699px) {
+	html[data-layout="grid"][data-grid-size="small"] #resultList {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	html[data-layout="grid"][data-grid-size="medium"] #resultList {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	html[data-layout="grid"][data-grid-size="large"] #resultList {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+html[data-grid-size="small"] .gridCardName {
+	font-size: 12px;
+}
+
+html[data-grid-size="large"] .gridCard .cardImg {
+	border-radius: 14px;
+}
+
+html[data-grid-size="large"] .gridCardName {
+	font-size: 15px;
+	font-weight: 600;
 }
 
 .gridCard {
@@ -524,133 +541,7 @@ html[data-layout="grid"] #resultList {
 	white-space: nowrap;
 }
 
-/* ---------- List layout ---------- */
-
-html[data-layout="list"] #resultList {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
-}
-
-.listCard {
-	background: var(--surface);
-	border: 1px solid var(--border);
-	border-radius: 12px;
-	overflow: hidden;
-}
-
-.listRow {
-	width: 100%;
-	padding: 8px 12px 8px 8px;
-	border: 0;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-	display: flex;
-	align-items: center;
-	gap: 12px;
-}
-
-.listThumb {
-	flex: none;
-	width: 50px;
-	border-radius: 4px;
-}
-
-.listText {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 3px;
-}
-
-.listName {
-	font-size: 15px;
-	font-weight: 600;
-	line-height: 1.3;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.listSub {
-	font-size: 13px;
-	color: var(--muted);
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.listStats {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 16px;
-	font-size: 13px;
-	font-weight: 500;
-}
-
-.dots {
-	display: inline-flex;
-	gap: 3px;
-}
-
-.stats {
-	font-variant-numeric: tabular-nums;
-}
-
-.chevron {
-	flex: none;
-	color: var(--muted);
-	transition: transform 0.15s ease;
-}
-
-.listRow[aria-expanded="true"] .chevron {
-	transform: rotate(90deg);
-}
-
-.listDetail {
-	display: flex;
-	gap: 14px;
-	padding: 12px 14px 14px;
-	border-top: 1px solid var(--border);
-}
-
-.listDetailImageButton {
-	flex: none;
-	align-self: flex-start;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	cursor: zoom-in;
-}
-
-.listDetailImg {
-	width: 128px;
-	border-radius: 8px;
-	box-shadow: var(--card-shadow);
-}
-
-.listDetailText {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	font-size: 14px;
-	line-height: 1.5;
-}
-
-.listDetailText p {
-	margin: 0;
-}
-
-.listDetailText .muted {
-	font-size: 13px;
-}
+/* ---------- Shared buttons ---------- */
 
 .textButton {
 	align-self: flex-start;
@@ -850,6 +741,21 @@ html[data-layout="dock"] .activeFilters {
 	box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.35);
 }
 
+/* Grab handle: phone-size panels close by pulling them down (js/sheet.js) */
+@media (max-width: 699px) {
+	.sheet::before,
+	.settingsPanel::before {
+		content: "";
+		display: block;
+		width: 40px;
+		height: 5px;
+		margin: -6px auto 10px;
+		border-radius: 3px;
+		background: var(--muted);
+		opacity: 0.45;
+	}
+}
+
 @media (min-width: 700px) {
 	.overlayLayer {
 		justify-content: center;
@@ -892,14 +798,14 @@ html[data-layout="dock"] .activeFilters {
 
 .detailImgLink {
 	display: block;
-	width: min(240px, 66vw);
+	width: min(100%, 380px);
 	margin: 0 auto 18px;
-	border-radius: 12px;
+	border-radius: 14px;
 }
 
 .detailImg {
 	width: 100%;
-	border-radius: 12px;
+	border-radius: 14px;
 	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 
@@ -1057,7 +963,14 @@ html[data-layout="dock"] .activeFilters {
 	border: 0;
 }
 
-.layoutChoices legend {
+.gridSizeChoices {
+	margin: 10px 0 0;
+	padding: 0;
+	border: 0;
+}
+
+.layoutChoices legend,
+.gridSizeChoices legend {
 	padding: 0;
 	margin-bottom: 8px;
 	font-size: 13px;

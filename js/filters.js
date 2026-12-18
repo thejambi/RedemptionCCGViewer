@@ -153,7 +153,7 @@ function chip(label, pressed, onClick, extraClass) {
 	}, [label]);
 }
 
-/* The scrolling chip row under the search box (Grid and List layouts) */
+/* The scrolling chip row under the search box (Grid layout) */
 export function renderChipRow() {
 	var row = document.getElementById("chipRow");
 	if (!row) {
@@ -277,7 +277,7 @@ export function openFilterSheet(isRefresh) {
 	});
 
 	var tip = el("p", { class: "sheetTip" });
-	tip.innerHTML = 'Power search still works in the search box, like <code>t:hero, b:gold</code> or <code>ref:Kings 19</code>. Use <code>;</code> for a second search.';
+	tip.innerHTML = 'Power search still works in the search box, like <code>t:hero, b:green</code> or <code>ref:Kings 19</code>. Use <code>;</code> for a second search.';
 
 	var content = el("div", { id: "filterSheetContent" }, [
 		el("div", { class: "sheetHeader" }, [

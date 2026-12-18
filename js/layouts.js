@@ -1,23 +1,36 @@
 /* Switchable page layouts. The chosen layout is saved in localStorage and
- * applied as <html data-layout="..."> (index.html applies it before first
- * paint, so keep LAYOUT_STORAGE_KEY and DEFAULT_LAYOUT in step with it). */
+ * applied as <html data-layout="...">; the Grid card size likewise as
+ * <html data-grid-size="...">. index.html applies both before first paint,
+ * so keep the storage keys, ids and defaults here in step with it. */
 
 import { copyTextToClipboard } from './rvData.js';
-import { el, openSheet, closeButton } from './sheet.js';
+import { el, openSheet, closeButton, enableSwipeToClose, resetSwipe } from './sheet.js';
 import { brigadeDot } from './filters.js';
 import { buildShareUrl } from './rvMain.js';
 
 export const LAYOUT_STORAGE_KEY = "rvLayout";
-export const DEFAULT_LAYOUT = "grid";
+export const GRID_SIZE_STORAGE_KEY = "rvGridSize";
+
+/* Until someone picks a layout: Dock on phone-width screens, else Grid */
+export function defaultLayout() {
+	return window.matchMedia && window.matchMedia("(max-width: 699px)").matches ? "dock" : "grid";
+}
+
+export const GRID_SIZES = [
+	{ id: "small", name: "Small" },
+	{ id: "medium", name: "Medium" },
+	{ id: "large", name: "Large" }
+];
+export const DEFAULT_GRID_SIZE = "medium";
 
 export const LAYOUTS = [
-	{ id: "grid", name: "Grid", description: "Card images two or more across. Tap a card for its details.", swatch: ["#1b1a18", "#e3c06a"] },
-	{ id: "list", name: "List", description: "Rows to scan quickly. Tap a row to show its text.", swatch: ["#f5f3ee", "#2c5a99"] },
+	{ id: "grid", name: "Grid", description: "Card images in a grid, in the size you pick. Tap a card for its details.", swatch: ["#1b1a18", "#e3c06a"] },
 	{ id: "dock", name: "Dock", description: "Big cards, with search at the bottom for one-handed use.", swatch: ["#11161b", "#f0b54a"] },
 	{ id: "classic", name: "Classic", description: "The original Redemption CCG Viewer look.", swatch: ["#3b3b39", "#cac8bf"] }
 ];
 
-var currentLayout = DEFAULT_LAYOUT;
+var currentLayout = "grid";
+var currentGridSize = DEFAULT_GRID_SIZE;
 var storage = null;
 var onLayoutChange = function() {};
 
@@ -33,8 +46,15 @@ export function initLayouts(localStorage, onChange) {
 	try {
 		saved = storage.getItem(LAYOUT_STORAGE_KEY);
 	} catch (e) {}
-	currentLayout = isLayout(saved) ? saved : DEFAULT_LAYOUT;
+	currentLayout = isLayout(saved) ? saved : defaultLayout();
 	document.documentElement.setAttribute("data-layout", currentLayout);
+
+	var savedSize = null;
+	try {
+		savedSize = storage.getItem(GRID_SIZE_STORAGE_KEY);
+	} catch (e) {}
+	currentGridSize = isGridSize(savedSize) ? savedSize : DEFAULT_GRID_SIZE;
+	document.documentElement.setAttribute("data-grid-size", currentGridSize);
 
 	renderLayoutChoices();
 
@@ -52,7 +72,23 @@ export function initLayouts(localStorage, onChange) {
 		if (e.key === "Escape" && !settingsLayer.hidden) {
 			closeSettings();
 		}
-	});
+	});	enableSwipeToClose(document.getElementById("settingsPanel"), closeSettings);
+}
+
+function isGridSize(id) {
+	return GRID_SIZES.some(size => size.id === id);
+}
+
+function setGridSize(id) {
+	if (!isGridSize(id) || id === currentGridSize) {
+		return;
+	}
+	currentGridSize = id;
+	document.documentElement.setAttribute("data-grid-size", id);
+	try {
+		storage.setItem(GRID_SIZE_STORAGE_KEY, id);
+	} catch (e) {}
+	renderGridSizeChoices();
 }
 
 export function getLayout() {
@@ -68,6 +104,7 @@ export function setLayout(id) {
 	try {
 		storage.setItem(LAYOUT_STORAGE_KEY, id);
 	} catch (e) {}
+	renderGridSizeChoices();
 	onLayoutChange(id);
 }
 
@@ -101,12 +138,29 @@ function renderLayoutChoices() {
 	});
 }
 
+/* Card size, shown in Settings while the Grid layout is in use */
+function renderGridSizeChoices() {
+	var fieldset = document.getElementById("gridSizeChoices");
+	fieldset.hidden = currentLayout !== "grid";
+	var group = fieldset.querySelector(".segmented");
+	group.innerHTML = "";
+	GRID_SIZES.forEach(function(size) {
+		group.appendChild(el("button", {
+			type: "button",
+			"aria-pressed": size.id === currentGridSize ? "true" : "false",
+			onclick: function() { setGridSize(size.id); }
+		}, [size.name]));
+	});
+}
+
 var settingsReturnFocus = null;
 
 function openSettings() {
 	var settingsLayer = document.getElementById("settingsLayer");
 	settingsReturnFocus = document.activeElement;
 	renderLayoutChoices();
+	renderGridSizeChoices();
+	resetSwipe(document.getElementById("settingsPanel"));
 	settingsLayer.hidden = false;
 	document.documentElement.classList.add("overlayOpen");
 	document.getElementById("settingsButton").setAttribute("aria-expanded", "true");
@@ -130,7 +184,6 @@ function closeSettings() {
 export function renderCard(card) {
 	switch (currentLayout) {
 		case "grid": return renderGridCard(card);
-		case "list": return renderListCard(card);
 		case "dock": return renderDockCard(card);
 		default: return card.getResultListDiv(true);
 	}
@@ -154,10 +207,6 @@ function subLine(card) {
 	return [card.type, card.officialSet || card.set].filter(part => part).join(" · ");
 }
 
-function brigadeDots(card) {
-	return el("span", { class: "dots" }, card.brigadeList.map(brigadeDot));
-}
-
 function renderGridCard(card) {
 	return el("button", {
 		class: "gridCard",
@@ -168,58 +217,6 @@ function renderGridCard(card) {
 		cardImage(card, "cardImg", ""),
 		el("span", { class: "gridCardName", text: card.name })
 	]);
-}
-
-function renderListCard(card) {
-	var detail = null;
-	var row = el("button", {
-		class: "listRow",
-		type: "button",
-		"aria-expanded": "false"
-	}, [
-		cardImage(card, "listThumb", ""),
-		el("span", { class: "listText" }, [
-			el("span", { class: "listName", text: card.name }),
-			el("span", { class: "listSub", text: subLine(card) }),
-			el("span", { class: "listStats" }, [
-				brigadeDots(card),
-				card.strength || card.toughness ? el("span", { class: "stats", text: card.strength + "/" + card.toughness }) : null
-			])
-		])
-	]);
-	row.insertAdjacentHTML("beforeend", '<svg class="chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>');
-
-	var wrapper = el("div", { class: "listCard" }, [row]);
-	row.addEventListener("click", function() {
-		var open = row.getAttribute("aria-expanded") === "true";
-		row.setAttribute("aria-expanded", open ? "false" : "true");
-		if (open) {
-			detail.remove();
-			return;
-		}
-		if (!detail) {
-			detail = el("div", { class: "listDetail" }, [
-				el("button", {
-					class: "listDetailImageButton",
-					type: "button",
-					"aria-label": "Open " + card.name,
-					onclick: function() { openCardDetail(card); }
-				}, [cardImage(card, "listDetailImg", "")]),
-				el("div", { class: "listDetailText" }, [
-					card.specialAbility ? el("p", { text: card.specialAbility }) : null,
-					card.identifier ? el("p", { class: "muted", text: "Identifiers: " + card.identifier }) : null,
-					el("p", { class: "muted", text: [card.reference, card.rarity].filter(part => part).join(" · ") }),
-					el("button", {
-						class: "textButton",
-						type: "button",
-						onclick: function() { openCardDetail(card); }
-					}, ["Open card"])
-				])
-			]);
-		}
-		wrapper.appendChild(detail);
-	});
-	return wrapper;
 }
 
 function renderDockCard(card) {
